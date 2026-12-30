@@ -78,6 +78,15 @@
       "laatste_live": {
         "name": "Laatst live verstuurd"
       },
+      "rang_totaal": {
+        "name": "Rang totaal"
+      },
+      "rang_provider": {
+        "name": "Rang provider"
+      },
+      "onbalansprijzen": {
+        "name": "Onbalansprijzen (Mijnbatterij)"
+      },
       "status": {
         "name": "Status"
       }

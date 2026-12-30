@@ -49,6 +49,14 @@ SENSOREN = (
     BEMBSensorBeschrijving(key="laatste_live", translation_key="laatste_live", device_class=SensorDeviceClass.TIMESTAMP,
                            entity_category=EntityCategory.DIAGNOSTIC,
                            waarde=lambda d: datetime.fromtimestamp(d["laatste_live"], timezone.utc) if d["laatste_live"] else None),
+    BEMBSensorBeschrijving(key="rang_totaal", translation_key="rang_totaal",
+                           suggested_display_precision=0, waarde=lambda d: d.get("rang_totaal")),
+    BEMBSensorBeschrijving(key="rang_provider", translation_key="rang_provider",
+                           suggested_display_precision=0, waarde=lambda d: d.get("rang_provider")),
+    BEMBSensorBeschrijving(key="onbalansprijzen", translation_key="onbalansprijzen",
+                           waarde=lambda d: len(prijzen) if (prijzen := d.get("onbalansprijzen")) is not None else None,
+                           extra=lambda d: {"imbalancePrices": d["onbalansprijzen"]}
+                           if d.get("onbalansprijzen") is not None else {}),
     BEMBSensorBeschrijving(key="status", translation_key="status", entity_category=EntityCategory.DIAGNOSTIC,
                            waarde=lambda d: d["status"][:250], extra=lambda d: {"activiteit": d["log"], "dagen": d["dagen"], "omvormerrendement": d.get("rendement")}),
 )

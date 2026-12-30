@@ -58,6 +58,11 @@ async def test_volledig(hass: HomeAssistant, server, monkeypatch) -> None:
     # BE gaf alleen prijzen bij accu-activiteit; Tenergy vult de rest aan (hooguit het lopende kwartier mist).
     assert dek.attributes["kwartieren_zonder_prijs"] <= 1, dek.attributes
     assert hass.states.get(eid("sensor", "status")).state == "proefstand"
+    assert hass.states.get(eid("sensor", "rang_totaal")).state == "15"
+    assert hass.states.get(eid("sensor", "rang_provider")).state == "4"
+    prijzen = hass.states.get(eid("sensor", "onbalansprijzen"))
+    assert prijzen.state == "1"
+    assert prijzen.attributes["imbalancePrices"] == [{"timestamp": "2026-01-01T00:00:00Z", "price": 0.12}]
     # proefstand: alles met test=true, niets opgeslagen
     assert fs.mb_log and all(b.get("test") for _, b in fs.mb_log)
     assert not fs.mb_db

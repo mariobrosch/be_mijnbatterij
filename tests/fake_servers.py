@@ -102,7 +102,13 @@ async def results(req):
 
 def mb_auth(req):
     if req.headers.get("Authorization") != "Bearer MBKEY": raise web.HTTPUnauthorized()
-async def mb_me(req): mb_auth(req); return web.json_response({"username": "paq"})
+async def mb_me(req):
+    mb_auth(req)
+    return web.json_response({"username": "paq", "resultToday": {"overallRank": 15, "providerRank": 4}})
+async def mb_onbalansprijzen(req):
+    assert "Authorization" not in req.headers
+    return web.json_response({"imbalancePrices": [{"timestamp": "2026-01-01T00:00:00Z", "price": 0.12}]})
+
 async def mb_live(req):
     mb_auth(req); b = await req.json(); mb_log.append(("live", b)); return web.json_response({})
 async def mb_daily_post(req):
@@ -120,5 +126,5 @@ def maak_app():
     app.add_routes([web.get("/accounts/login/", login_get), web.post("/accounts/login/", login_post), web.get("/customer/", customer),
                     web.get("/customer/current-history/api/", history), web.get("/customer/current-prices/api/", prices),
                     web.get("/customer/ABC123/results-v2-api/", results), web.get("/tenergy", tenergy), web.get("/ords/f", tennet_pagina),
-                    web.get("/api/me", mb_me), web.post("/api/live", mb_live), web.post("/api/results/daily", mb_daily_post), web.get("/api/results/daily", mb_daily_get)])
+                    web.get("/api/me", mb_me), web.get("/api/imbalance/simple", mb_onbalansprijzen), web.post("/api/live", mb_live), web.post("/api/results/daily", mb_daily_post), web.get("/api/results/daily", mb_daily_get)])
     return app

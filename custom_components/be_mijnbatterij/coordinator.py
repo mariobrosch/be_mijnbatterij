@@ -1,10 +1,13 @@
 """DataUpdateCoordinator: elke minuut verzamelen, live en dagen versturen."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import timedelta
 from typing import Any
+
+from aiohttp import ClientError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -19,6 +22,7 @@ from .const import DOMAIN, LIVE_S, POLL_S, STANDAARD_OPTIES, VERSIE
 from .engine import DAGRONDE_S, HEARTBEAT_S, Engine
 
 _LOGGER = logging.getLogger(__name__)
+RANG_POLL_S = 300
 
 
 class BEMBCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -33,6 +37,9 @@ class BEMBCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._epex = EpexClient(async_get_clientsession(hass))
         self._laatste_live = 0.0
         self.fout: str = ""
+        self._rang_opnieuw_vanaf = 0.0
+        self._rangen: dict[str, int] = {}
+        self._onbalansprijzen: list[dict[str, Any]] | None = None
 
     def opties(self) -> dict:
         return {**STANDAARD_OPTIES, **self.entry.options}
@@ -79,7 +86,38 @@ class BEMBCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(str(err)) from err
         finally:
             self.bewaar()
+        await asyncio.gather(self._werk_rangen_bij(), self._werk_onbalansprijzen_bij())
         return self.samenvatting()
+
+    async def _werk_rangen_bij(self) -> None:
+        nu = time.monotonic()
+        if nu < self._rang_opnieuw_vanaf:
+            return
+        self._rang_opnieuw_vanaf = nu + RANG_POLL_S
+        self._rangen.clear()
+        try:
+            profiel = await self._mb.me()
+        except (MBError, ClientError, TimeoutError) as err:
+            _LOGGER.debug("Mijnbatterij-rangen ophalen mislukt (%s)", type(err).__name__)
+            return
+        resultaat = profiel.get("resultToday") if isinstance(profiel, dict) else None
+        if not isinstance(resultaat, dict):
+            return
+        for sleutel, veld in (("rang_totaal", "overallRank"), ("rang_provider", "providerRank")):
+            rang = resultaat.get(veld)
+            if type(rang) is int and rang > 0:
+                self._rangen[sleutel] = rang
+
+    async def _werk_onbalansprijzen_bij(self) -> None:
+        self._onbalansprijzen = None
+        try:
+            antwoord = await self._mb.onbalansprijzen()
+        except (MBError, ClientError, TimeoutError) as err:
+            _LOGGER.debug("Mijnbatterij-onbalansprijzen ophalen mislukt (%s)", type(err).__name__)
+            return
+        prijzen = antwoord.get("imbalancePrices") if isinstance(antwoord, dict) else None
+        if isinstance(prijzen, list):
+            self._onbalansprijzen = prijzen
 
     def samenvatting(self) -> dict[str, Any]:
         e = self.engine
@@ -103,5 +141,6 @@ class BEMBCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "status": self.fout or ("proefstand" if e and e.proef else "browserplugin verstuurt" if e and e.versturen and e.browser_verstuurt
                                    else "actief" if e and e.versturen else "alleen meten"),
             "log": (e.log[:15] if e else []), "dagen": dagen, "kwartieren": len(top),
+            **self._rangen, "onbalansprijzen": self._onbalansprijzen,
             "rendement": e.eta if e else None, "rendement_gemeten": e.eta_gemeten if e else None,
         }

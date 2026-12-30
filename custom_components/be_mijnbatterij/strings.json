@@ -78,6 +78,15 @@
       "laatste_live": {
         "name": "Last live push"
       },
+      "rang_totaal": {
+        "name": "Overall rank"
+      },
+      "rang_provider": {
+        "name": "Provider rank"
+      },
+      "onbalansprijzen": {
+        "name": "Imbalance prices (Mijnbatterij)"
+      },
       "status": {
         "name": "Status"
       }

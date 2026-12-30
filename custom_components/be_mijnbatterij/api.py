@@ -144,9 +144,10 @@ class MBClient:
         self._key = api_key.strip()
         self._ua = f"BE-Mijnbatterij-HA/{versie}"
 
-    async def _req(self, method: str, path: str, body: dict | None = None) -> Any:
-        headers = {"Authorization": f"Bearer {self._key}", "Accept": "application/json",
-                   "Content-Type": "application/json", "User-Agent": self._ua}
+    async def _req(self, method: str, path: str, body: dict | None = None, *, auth: bool = True) -> Any:
+        headers = {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": self._ua}
+        if auth:
+            headers["Authorization"] = f"Bearer {self._key}"
         async with self._s.request(method, MB_BASE + path, data=json.dumps(body) if body is not None else None,
                                    headers=headers, timeout=TIMEOUT) as r:
             text = await r.text()
@@ -161,6 +162,9 @@ class MBClient:
 
     async def me(self) -> dict:
         return await self._req("GET", "/api/me")
+
+    async def onbalansprijzen(self) -> Any:
+        return await self._req("GET", "/api/imbalance/simple", auth=False)
 
     async def live(self, body: dict) -> Any:
         return await self._req("POST", "/api/live", body)
